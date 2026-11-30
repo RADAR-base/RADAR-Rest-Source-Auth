@@ -105,7 +105,8 @@ data class DeregistrationsDTO(
 
 data class DeregistrationParams(
     val userId: String,
-    val userAccessToken: String,
+    /** Only sent by OAuth1 integrations. Garmin OAuth2 sends the userId alone. Not used. */
+    val userAccessToken: String? = null,
 )
 
 data class RequestTokenPayload(
