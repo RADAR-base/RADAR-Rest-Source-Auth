@@ -56,15 +56,12 @@ restSourceClients:
       https://www.huawei.com/healthkit/heightweight.read
       https://www.huawei.com/healthkit/historydata.open.year
   # Garmin OAuth2 PKCE configuration.
-  # oauthVersion: OAUTH2 selects the GarminOAuth2AuthorizationService;
-  #               OAUTH1 selects the legacy GarminOAuth1AuthorizationService.
   - sourceType: Garmin
     authorizationEndpoint: https://connect.garmin.com/oauth2Confirm
     tokenEndpoint: https://diauth.garmin.com/di-oauth2-service/oauth/token
     deregistrationEndpoint: https://apis.garmin.com/wellness-api/rest/user/registration
     clientId: <GARMIN_CLIENT_ID>
     clientSecret: <GARMIN_CLIENT_SECRET>
-    oauthVersion: OAUTH2
   # Google Health API
   - sourceType: GoogleHealth
     authorizationEndpoint: https://accounts.google.com/o/oauth2/v2/auth
@@ -72,7 +69,6 @@ restSourceClients:
     clientId: <GOOGLE_CLIENT_ID>
     clientSecret: <GOOGLE_CLIENT_SECRET>
     scope: https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly https://www.googleapis.com/auth/googlehealth.sleep.readonly https://www.googleapis.com/auth/googlehealth.irn.readonly https://www.googleapis.com/auth/googlehealth.ecg.readonly https://www.googleapis.com/auth/googlehealth.settings.readonly https://www.googleapis.com/auth/googlehealth.location.readonly
-    oauthVersion: OAUTH2
 
 # Per-user subscriptions to manage, one entry per source that has them.
 restSourceClientSubscriptions:
