@@ -32,7 +32,6 @@ import io.ktor.http.takeFrom
 import jakarta.ws.rs.core.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.glassfish.jersey.server.BackgroundScheduler
 import org.radarbase.authorizer.api.RequestTokenPayload
 import org.radarbase.authorizer.api.RestOauth2AccessToken
 import org.radarbase.authorizer.api.RestOauth2UserId
@@ -40,35 +39,17 @@ import org.radarbase.authorizer.config.AuthorizerConfig
 import org.radarbase.authorizer.doa.RegistrationRepository
 import org.radarbase.authorizer.doa.RestSourceUserRepository
 import org.radarbase.authorizer.doa.entity.RestSourceUser
-import org.radarbase.authorizer.service.DelegatedRestSourceAuthorizationService.Companion.GARMIN_AUTH
 import org.radarbase.authorizer.util.PkceUtil
 import org.radarbase.jersey.exception.HttpBadGatewayException
 import org.radarbase.jersey.exception.HttpInternalServerException
-import org.radarbase.jersey.service.AsyncCoroutineService
-import org.radarbase.kotlin.coroutines.forkJoin
 import org.slf4j.LoggerFactory
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit
 
 class GarminOAuth2AuthorizationService(
     @param:Context private val clientService: RestSourceClientService,
     @param:Context private val registrationRepository: RegistrationRepository,
     @param:Context private val userRepository: RestSourceUserRepository,
-    @param:Context private val asyncService: AsyncCoroutineService,
     @param:Context private val config: AuthorizerConfig,
-    @param:Context
-    @param:BackgroundScheduler
-    private val scheduler: ScheduledExecutorService,
 ) : OAuth2RestSourceAuthorizationService(clientService, config) {
-
-    init {
-        scheduler.scheduleAtFixedRate(
-            ::checkForUsersWithElapsedEndDateAndDeregister,
-            0,
-            DEREGISTER_CHECK_PERIOD,
-            TimeUnit.MILLISECONDS,
-        )
-    }
 
     override suspend fun requestAccessToken(
         payload: RequestTokenPayload,
@@ -114,7 +95,7 @@ class GarminOAuth2AuthorizationService(
         val refreshToken = user.refreshToken ?: return@withContext null
         val authConfig = clientService.forSourceType(user.sourceType)
 
-        logger.info("Requesting to refresh token")
+        logger.info("Requesting to refresh token of user {}", user.userId)
         val response = httpClient.submitForm(
             url = authConfig.tokenEndpoint,
             formParameters = Parameters.build {
@@ -128,15 +109,25 @@ class GarminOAuth2AuthorizationService(
         when (response.status) {
             HttpStatusCode.OK -> {
                 val token: RestOauth2AccessToken = response.body()
-                token.copy(externalUserId = token.externalUserId ?: user.externalUserId)
+                token.copy(
+                    // Keep the current refresh token if Garmin does not issue a new one.
+                    refreshToken = token.refreshToken ?: refreshToken,
+                    externalUserId = token.externalUserId ?: user.externalUserId,
+                )
             }
             HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden -> {
-                logger.error("Failed to refresh token (HTTP status {}): {}", response.status, response.bodyAsText())
+                // The response body echoes the refresh token, so only its error code is logged.
+                logger.error(
+                    "Failed to refresh token of user {} (HTTP status {}): {}",
+                    user.userId,
+                    response.status,
+                    oauthErrorCode(response.bodyAsText()),
+                )
                 null
             }
 
             else -> throw HttpBadGatewayException(
-                "Cannot connect to ${response.request.url} (HTTP status ${response.status}): ${response.bodyAsText()}",
+                "Cannot connect to ${response.request.url} (HTTP status ${response.status})",
             )
         }
     }
@@ -222,15 +213,6 @@ class GarminOAuth2AuthorizationService(
         }
     }
 
-    private fun checkForUsersWithElapsedEndDateAndDeregister() {
-        asyncService.runBlocking {
-            userRepository
-                .queryAllWithElapsedEndDate(GARMIN_AUTH)
-                .filter { it.authorized }
-                .forkJoin { revokeToken(it) }
-        }
-    }
-
     override suspend fun deregisterUser(user: RestSourceUser) {
         userRepository.delete(user)
     }
@@ -258,8 +240,12 @@ class GarminOAuth2AuthorizationService(
 
         private const val PKCE_CODE_CHALLENGE_METHOD = "S256"
         private const val GARMIN_USER_ID_ENDPOINT = "https://apis.garmin.com/wellness-api/rest/user/id"
-        private const val DEREGISTER_CHECK_PERIOD = 3600000L
+        private val OAUTH_ERROR_REGEX = Regex("\"error\"\\s*:\\s*\"([^\"]*)\"")
 
         private fun pkceCodeChallenge(codeVerifier: String) = PkceUtil.generateCodeChallenge(codeVerifier)
+
+        /** The OAuth `error` code of a token endpoint response, without the rest of the body. */
+        private fun oauthErrorCode(body: String): String =
+            OAUTH_ERROR_REGEX.find(body)?.groupValues?.get(1) ?: "unknown error"
     }
 }

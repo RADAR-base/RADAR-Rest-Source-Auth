@@ -68,7 +68,7 @@ come from the external `org.radarbase.radar-*` plugins declared in `gradle/libs.
 | Package | Purpose |
 |---------|---------|
 | `api` | DTOs (`RestOauth2AccessToken`, `RequestTokenPayload`, `RestSourceUserDTO`, `RegistrationResponse`, `ShareableClientDetail`, `RestGoogleHealthIdentity`, …) and mappers (`RestSourceUserMapper`, `RestSourceClientMapper`) |
-| `config` | `AuthorizerConfig` (root), `AuthorizerServiceConfig`, `AuthConfig`, `RestSourceClient(s)`, `RedisConfig`, `OAuthVersion` |
+| `config` | `AuthorizerConfig` (root), `AuthorizerServiceConfig`, `AuthConfig`, `RestSourceClient(s)`, `RedisConfig` |
 | `doa` | `RestSourceUserRepository` (+ `Impl`), `RegistrationRepository` |
 | `doa.entity` | `RestSourceUser`, `RegistrationState` — JPA entities backed by PostgreSQL |
 | `enhancer` | `AuthorizerResourceEnhancer` (HK2 bindings), `ManagementPortalEnhancerFactory`/`ManagementPortalResourceEnhancer` (radar-jersey MP integration), `JedisResourceEnhancer` (Redis client binding) |
@@ -139,14 +139,13 @@ RestSourceAuthorizationService (interface)
 │   ├── GoogleHealthAuthorizationService             → GoogleHealth (+ PKCE, identity fetch, cascades
 │   │                                                   deregistration of any legacy FitBit auth for the
 │   │                                                   same participant on successful consent)
-│   └── GarminOAuth2AuthorizationService             → Garmin, when `oauthVersion: OAUTH2` (+ PKCE)
+│   └── GarminOAuth2AuthorizationService             → Garmin (+ PKCE, user-ID API call, deregistration scheduler)
 └── OAuth1RestSourceAuthorizationService (base)
-    └── GarminOauth1AuthorizationService             → Garmin, when `oauthVersion` is unset/OAUTH1 (default;
-                                                          + user-ID API call, deregistration scheduler)
+    └── GarminOauth1AuthorizationService             → not bound. Garmin's former OAuth1 flow, kept only
+                                                          for a rollback and removed in the next release
 ```
 
-`AuthorizerResourceEnhancer` picks the Garmin implementation at startup based on the `oauthVersion`
-field of the configured Garmin `RestSourceClient` — only one is bound.
+Garmin always uses `GarminOAuth2AuthorizationService`.
 
 ### Adding a New Source
 
@@ -237,7 +236,6 @@ restSourceClients:
     clientId: ...
     clientSecret: ...
   - sourceType: Garmin
-    oauthVersion: OAUTH1   # or OAUTH2, selects which service implementation gets bound
     ...
 ```
 
