@@ -26,7 +26,6 @@ import org.glassfish.jersey.server.monitoring.ApplicationEventListener
 import org.glassfish.jersey.server.monitoring.RequestEvent
 import org.glassfish.jersey.server.monitoring.RequestEventListener
 import org.radarbase.authorizer.config.AuthorizerConfig
-import org.radarbase.authorizer.config.OAuthVersion
 import org.radarbase.authorizer.doa.RestSourceUserRepository
 import org.radarbase.authorizer.doa.entity.RestSourceUser
 import org.radarbase.authorizer.service.DelegatedRestSourceAuthorizationService.Companion.GARMIN_AUTH
@@ -73,9 +72,7 @@ class GarminTokenLifecycleManager(
     private var task: Future<*>? = null
 
     private val isEnabled: Boolean
-        get() = config.restSourceClients.any {
-            it.sourceType == GARMIN_AUTH && it.oauthVersion == OAuthVersion.OAUTH2
-        }
+        get() = config.restSourceClients.any { it.sourceType == GARMIN_AUTH }
 
     override fun onEvent(event: ApplicationEvent?) {
         event ?: return
@@ -92,7 +89,7 @@ class GarminTokenLifecycleManager(
     private fun start() {
         if (task != null) return
         if (!isEnabled) {
-            logger.info("Garmin OAuth2 is not configured — skipping Garmin token maintenance.")
+            logger.info("Garmin is not configured — skipping Garmin token maintenance.")
             return
         }
         task = scheduler.scheduleAtFixedRate(
