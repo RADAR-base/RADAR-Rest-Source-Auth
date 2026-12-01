@@ -210,7 +210,13 @@ class RestSourceUserService(
         }
 
         val token = authorizationService.refreshToken(user)
-        val updatedUser = updateUserToken(token, user)
+        val updatedUser = if (token != null) {
+            updateUserToken(token, user)
+        } else {
+            // The refresh was refused. Clear the token without the external ID check, which rejects an empty
+            // token, so the user is marked unauthorized below instead of failing with a 400 on every request.
+            userRepository.updateToken(null, user).also { subscriptionService.syncForToken(it) }
+        }
 
         if (!updatedUser.authorized) {
             throw HttpApplicationException(
