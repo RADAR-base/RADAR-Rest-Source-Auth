@@ -16,14 +16,9 @@ data class RestSourceClient(
     val grantType: String? = null,
     val scope: String? = null,
     val state: String? = null,
-    val oauthVersion: OAuthVersion = OAuthVersion.OAUTH2,
 ) {
     val usesPkce: Boolean
-        get() = when {
-            sourceType == GARMIN_AUTH && oauthVersion == OAuthVersion.OAUTH2 -> true
-            sourceType == GOOGLE_AUTH -> true
-            else -> false
-        }
+        get() = sourceType == GARMIN_AUTH || sourceType == GOOGLE_AUTH
 
     fun withEnv(): RestSourceClient =
         this.copyEnv("${sourceType.uppercase(Locale.US)}_CLIENT_ID") { copy(clientId = it) }

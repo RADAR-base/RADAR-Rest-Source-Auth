@@ -21,7 +21,6 @@ import org.glassfish.jersey.internal.inject.AbstractBinder
 import org.radarbase.authorizer.api.RestSourceClientMapper
 import org.radarbase.authorizer.api.RestSourceUserMapper
 import org.radarbase.authorizer.config.AuthorizerConfig
-import org.radarbase.authorizer.config.OAuthVersion
 import org.radarbase.authorizer.config.RestSourceClients
 import org.radarbase.authorizer.doa.RegistrationRepository
 import org.radarbase.authorizer.doa.RestSourceUserRepository
@@ -36,7 +35,6 @@ import org.radarbase.authorizer.service.DelegatedRestSourceAuthorizationService.
 import org.radarbase.authorizer.service.DelegatedRestSourceAuthorizationService.Companion.OURA_AUTH
 import org.radarbase.authorizer.service.DexcomAuthorizationService
 import org.radarbase.authorizer.service.GarminOAuth2AuthorizationService
-import org.radarbase.authorizer.service.GarminOauth1AuthorizationService
 import org.radarbase.authorizer.service.GoogleHealthAuthorizationService
 import org.radarbase.authorizer.service.GoogleHealthSubscriptionClient
 import org.radarbase.authorizer.service.GoogleServiceAccountTokenProvider
@@ -62,9 +60,6 @@ class AuthorizerResourceEnhancer(
                 requireNotNull(it.clientSecret) { "Client secret of ${it.sourceType} is missing" }
             },
     )
-
-    private val garminUsesOauth2 = restSourceClients.clients
-        .firstOrNull { it.sourceType == GARMIN_AUTH }?.oauthVersion == OAuthVersion.OAUTH2
 
     private val appConfig = config
         .copy(restSourceClients = restSourceClients.clients)
@@ -138,17 +133,10 @@ class AuthorizerResourceEnhancer(
         bind(DelegatedRestSourceAuthorizationService::class.java)
             .to(RestSourceAuthorizationService::class.java)
 
-        if (garminUsesOauth2) {
-            bind(GarminOAuth2AuthorizationService::class.java)
-                .to(RestSourceAuthorizationService::class.java)
-                .named(GARMIN_AUTH)
-                .`in`(Singleton::class.java)
-        } else {
-            bind(GarminOauth1AuthorizationService::class.java)
-                .to(RestSourceAuthorizationService::class.java)
-                .named(GARMIN_AUTH)
-                .`in`(Singleton::class.java)
-        }
+        bind(GarminOAuth2AuthorizationService::class.java)
+            .to(RestSourceAuthorizationService::class.java)
+            .named(GARMIN_AUTH)
+            .`in`(Singleton::class.java)
 
         bind(OAuth2RestSourceAuthorizationService::class.java)
             .to(RestSourceAuthorizationService::class.java)
